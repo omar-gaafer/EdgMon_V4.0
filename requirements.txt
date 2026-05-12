@@ -1,0 +1,12 @@
+Flask==3.0.2
+python-dotenv==1.0.1
+requests==2.31.0
+psutil==5.9.8
+wmi==1.5.1
+GPUtil==1.4.0 
+scikit-learn>=1.0.0
+pandas>=1.3.0
+numpy>=1.21.0
+joblib==1.4.2
+scapy==2.5.00
+openpyxl>=3.1.0

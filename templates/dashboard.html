@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EdgeMon - Security & System Monitor</title>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome (Optional for better icons, but emojis work as a fallback. We'll use emojis for simplicity without extra dependencies) -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="icon" href="{{url_for('static', filename='logo.png')}}">
+</head>
+<body>
+    <div class="dashboard-container">
+        
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <h2>📡 EdgeMon</h2>
+                <button class="mobile-close" onclick="toggleSidebar()">✖</button>
+            </div>
+
+            <!-- Threat Level Indicator -->
+            <div class="threat-level-card" id="threat-level-card">
+                <span class="threat-label">Threat Level</span>
+                <span class="threat-status" id="threat-status">🟢 Low</span>
+            </div>
+
+            <nav class="sidebar-nav">
+                <!-- Security: Primary standalone nav item -->
+                <button class="sidebar-link nav-security active" id="nav-security-btn" onclick="openTab(event, 'tab-security')">
+                    <span class="icon">🛡️</span> Security
+                    <span class="nav-badge">IDS</span>
+                </button>
+
+                <!-- System: Expandable group -->
+                <div class="nav-group" id="system-nav-group">
+                    <div class="nav-group-header" id="system-group-toggle">
+                        <button class="nav-group-main sidebar-link" id="system-nav-btn" onclick="openTab(event, 'tab-system')">
+                            <span class="icon">🖥️</span> System
+                        </button>
+                        <button class="nav-group-arrow-btn" onclick="toggleSystemGroup(event)">
+                            <span class="nav-group-arrow" id="system-arrow">▾</span>
+                        </button>
+                    </div>
+                    <div class="nav-group-children" id="system-children">
+                        <button class="sidebar-link nav-child" onclick="openTab(event, 'tab-cpu')">
+                            <span class="nav-child-dot"></span> CPU
+                        </button>
+                        <button class="sidebar-link nav-child" onclick="openTab(event, 'tab-temp')">
+                            <span class="nav-child-dot"></span> Temperature
+                        </button>
+                        <button class="sidebar-link nav-child" onclick="openTab(event, 'tab-memory')">
+                            <span class="nav-child-dot"></span> Memory
+                        </button>
+                        <button class="sidebar-link nav-child" onclick="openTab(event, 'tab-disk')">
+                            <span class="nav-child-dot"></span> Disk
+                        </button>
+                        <button class="sidebar-link nav-child" onclick="openTab(event, 'tab-network')">
+                            <span class="nav-child-dot"></span> Network
+                        </button>
+                    </div>
+                </div>
+            </nav>
+
+            <div class="sidebar-footer">
+                <button id="toggle-refresh" class="action-btn" onclick="toggleAutoRefresh()">⏸️ Auto Refresh: ON</button>
+                <button id="csvbut" class="action-btn" onclick="downloadCSV()">📥 Download Report</button>
+                <button id="resetnetbtn" class="action-btn" onclick="resetNetworkTotals()" style="margin-top: 10px;">🔄 Reset Network Stats</button>
+                <button id="mute-sound-btn" class="action-btn" onclick="AlertSoundSystem.toggleMute()" style="margin-top: 10px;">🔔 Sounds: ON</button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Mobile Header -->
+            <div class="mobile-header">
+                <button class="hamburger" onclick="toggleSidebar()">☰</button>
+                <h2>EdgeMon</h2>
+            </div>
+
+            <!-- Top Summary Bar (Mini Metric Cards) -->
+            <header class="top-summary-bar">
+                <div class="mini-card">
+                    <div class="mini-card-icon">⚙️</div>
+                    <div class="mini-card-info">
+                        <span class="label">CPU Usage</span>
+                        <span class="value" id="sum-cpu">--%</span>
+                    </div>
+                </div>
+                <div class="mini-card">
+                    <div class="mini-card-icon">🧠</div>
+                    <div class="mini-card-info">
+                        <span class="label">Memory Usage</span>
+                        <span class="value" id="sum-mem">--%</span>
+                    </div>
+                </div>
+                <div class="mini-card">
+                    <div class="mini-card-icon">🌐</div>
+                    <div class="mini-card-info">
+                        <span class="label">Network Total</span>
+                        <span class="value" id="sum-net">-- MB</span>
+                    </div>
+                </div>
+                <div class="mini-card status-card" id="global-status-card">
+                    <div class="mini-card-icon">📊</div>
+                    <div class="mini-card-info">
+                        <span class="label">Global Status</span>
+                        <span class="value status-normal" id="sum-status">🟢 Normal</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Tab Contents -->
+            <div class="tab-content" id="tab-system">
+                <div class="section-header">
+                    <h2>System Overview</h2>
+                    <p>General information about the host operating system.</p>
+                </div>
+                <div class="cards-grid">
+                    <div class="dashboard-card info-card">
+                        <h3>Host Information</h3>
+                        <div class="info-row"><span class="info-label">OS</span> <span class="info-value" id="os">--</span></div>
+                        <div class="info-row"><span class="info-label">Hostname</span> <span class="info-value" id="hostname">--</span></div>
+                        <div class="info-row"><span class="info-label">Processor</span> <span class="info-value" id="processor">--</span></div>
+                        <div class="info-row"><span class="info-label">Connection Status</span> <span class="info-value status-disconnected" id="status">--</span></div>
+                        <div class="info-row"><span class="info-label">Last Update</span> <span class="info-value" id="time">--:--</span></div>
+                    </div>
+                    <div class="dashboard-card alerts-card">
+                        <h3>Active System Alerts</h3>
+                        <div class="alert" id="alert">Loading...</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tab-content" id="tab-cpu">
+                <div class="section-header">
+                    <h2>CPU Monitor</h2>
+                </div>
+                <div class="cards-grid-metrics">
+                    <div class="dashboard-card metric-card">
+                        <span class="metric-label">Usage</span>
+                        <span class="metric-value" id="cpu-usage">--%</span>
+                    </div>
+                    <div class="dashboard-card metric-card">
+                        <span class="metric-label">Frequency</span>
+                        <span class="metric-value" id="cpu-freq">-- MHz</span>
+                    </div>
+                    <div class="dashboard-card metric-card">
+                        <span class="metric-label">Cores</span>
+                        <span class="metric-value" id="cpu-cores">--</span>
+                    </div>
+                </div>
+                <div class="dashboard-card chart-card">
+                    <h3>CPU Usage Over Time</h3>
+                    <div class="chart-wrapper">
+                        <canvas id="cpuChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tab-content" id="tab-memory">
+                <div class="section-header">
+                    <h2>Memory Monitor</h2>
+                </div>
+                <div class="cards-grid-metrics">
+                    <div class="dashboard-card metric-card">
+                        <span class="metric-label">Total</span>
+                        <span class="metric-value" id="mem-total">-- GB</span>
+                    </div>
+                    <div class="dashboard-card metric-card">
+                        <span class="metric-label">Used</span>
+                        <span class="metric-value" id="mem-used">-- GB</span>
+                    </div>
+                    <div class="dashboard-card metric-card">
+                        <span class="metric-label">Usage %</span>
+                        <span class="metric-value" id="mem-usage">--%</span>
+                    </div>
+                </div>
+                <div class="dashboard-card chart-card">
+                    <h3>Memory Usage Over Time</h3>
+                    <div class="chart-wrapper">
+                        <canvas id="memChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tab-content" id="tab-disk">
+                <div class="section-header">
+                    <h2>Disk Monitor</h2>
+                </div>
+                <div class="cards-grid-metrics four-cols">
+                    <div class="dashboard-card metric-card">
+                        <span class="metric-label">Total</span>
+                        <span class="metric-value" id="disk-total">-- GB</span>
+                    </div>
+                    <div class="dashboard-card metric-card">
+                        <span class="metric-label">Used</span>
+                        <span class="metric-value" id="disk-used">-- GB</span>
+                    </div>
+                    <div class="dashboard-card metric-card">
+                        <span class="metric-label">Free</span>
+                        <span class="metric-value" id="disk-free">-- GB</span>
+                    </div>
+                    <div class="dashboard-card metric-card">
+                        <span class="metric-label">Usage %</span>
+                        <span class="metric-value" id="disk-usage">--%</span>
+                    </div>
+                </div>
+                <div class="dashboard-card chart-card">
+                    <h3>Disk Usage Over Time</h3>
+                    <div class="chart-wrapper">
+                        <canvas id="diskChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tab-content" id="tab-network">
+                <div class="section-header">
+                    <h2>Network Monitor</h2>
+                </div>
+                <div class="cards-grid-metrics five-cols">
+                    <div class="dashboard-card metric-card">
+                        <span class="metric-label">Sent</span>
+                        <span class="metric-value" id="net-sent">-- MB</span>
+                    </div>
+                    <div class="dashboard-card metric-card">
+                        <span class="metric-label">Received</span>
+                        <span class="metric-value" id="net-recv">-- MB</span>
+                    </div>
+                    <div class="dashboard-card metric-card">
+                        <span class="metric-label">Pkts Sent</span>
+                        <span class="metric-value" id="net-packets-sent">--</span>
+                    </div>
+                    <div class="dashboard-card metric-card">
+                        <span class="metric-label">Pkts Recv</span>
+                        <span class="metric-value" id="net-packets-recv">--</span>
+                    </div>
+                    <div class="dashboard-card metric-card" id="net-status-card">
+                        <span class="metric-label">Status</span>
+                        <span class="metric-value" id="net-status">Normal</span>
+                    </div>
+                </div>
+                <div class="dashboard-card chart-card">
+                    <h3>Network Traffic (Sent/Received)</h3>
+                    <div class="chart-wrapper">
+                        <canvas id="netChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tab-content" id="tab-temp">
+                <div class="section-header">
+                    <h2>Temperature Monitor</h2>
+                </div>
+                <div class="cards-grid-metrics">
+                    <div class="dashboard-card metric-card">
+                        <span class="metric-label">CPU/GPU</span>
+                        <span class="metric-value" id="temperature">--°C</span>
+                    </div>
+                </div>
+                <div class="dashboard-card chart-card">
+                    <h3>Temperature Over Time</h3>
+                    <div class="chart-wrapper">
+                        <canvas id="tempChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tab-content active" id="tab-security">
+                <div class="section-header">
+                    <h2>🛡️ Security & ML Analytics</h2>
+                    <p>Anomaly detection and intrusion prevention system.</p>
+                </div>
+                
+                <!-- Security Summary Bar (NEW) -->
+                <div class="cards-grid-metrics four-cols" style="margin-bottom: 20px;">
+                    <div class="dashboard-card metric-card">
+                        <span class="metric-label">Current Threat Level</span>
+                        <span class="metric-value" id="sec-threat-level">--</span>
+                    </div>
+                    <div class="dashboard-card metric-card">
+                        <span class="metric-label">Last Attack Type</span>
+                        <span class="metric-value" id="sec-last-attack">--</span>
+                    </div>
+                    <div class="dashboard-card metric-card">
+                        <span class="metric-label">Total Attack Count</span>
+                        <span class="metric-value" id="sec-total-attacks">0</span>
+                    </div>
+                    <div class="dashboard-card metric-card" id="sec-system-status-card">
+                        <span class="metric-label">System Status</span>
+                        <span class="metric-value status-normal" id="sec-system-status">🟢 SAFE</span>
+                    </div>
+                </div>
+
+                <div class="cards-grid">
+                    <div class="dashboard-card security-status-card">
+                        <h3>System Security Status</h3>
+                        <div class="alert security-normal" id="security-alert">No threats detected yet. System is currently operating normally.</div>
+                    </div>
+                    
+                    <div class="dashboard-card" id="threat-trend-card">
+                        <h3>Threat Trend</h3>
+                        <div class="chart-wrapper" style="height: 150px;">
+                            <canvas id="threatTrendChart"></canvas>
+                        </div>
+                        <div id="threat-badges" style="margin-top: 10px; display: flex; gap: 5px; flex-wrap: wrap;"></div>
+                    </div>
+                </div>
+                
+                <div class="cards-grid" style="margin-top: 20px;">
+                    <div class="dashboard-card" id="alert-container">
+                        <h3>Recent Attacks Feed</h3>
+                        <div style="max-height: 400px; overflow-y: auto; background: rgba(0,0,0,0.2); border-radius: 8px;">
+                            <ul id="recent-alerts" style="list-style: none; padding: 0; margin: 0;">
+                                <!-- Live alerts will be dynamically prepended here -->
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="cards-grid-metrics" style="margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div class="dashboard-card metric-card">
+                        <span class="metric-label">Total Pkts Sent</span>
+                        <span class="metric-value" id="sec-packets-sent">--</span>
+                    </div>
+                    <div class="dashboard-card metric-card">
+                        <span class="metric-label">Total Pkts Recv</span>
+                        <span class="metric-value" id="sec-packets-recv">--</span>
+                    </div>
+                </div>
+                
+                <div class="dashboard-card chart-card" style="margin-top: 20px;">
+                    <h3>Live Packet Activity</h3>
+                    <div class="chart-wrapper">
+                        <canvas id="packetChart"></canvas>
+                    </div>
+                </div>
+            </div>
+            
+        </main>
+    </div>
+
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Fallback: <script src="{{ url_for('static', filename='chart.min.js') }}"></script> -->
+
+    <script>
+        // ============================================================
+        //  EdgeMon Alert Sound System
+        // ============================================================
+        const AlertSoundSystem = (() => {
+            const COOLDOWN_MS = 5000;           // 5-second cooldown per sound type
+            let muted = false;
+            const lastPlayed = { system: 0, ids: 0 };
+
+            // Pre-load audio assets
+            const sounds = {
+                system: new Audio("{{ url_for('static', filename='sounds/system_alert.wav') }}"),
+                ids:    new Audio("{{ url_for('static', filename='sounds/ids_alert.wav') }}")
+            };
+            sounds.system.preload = 'auto';
+            sounds.ids.preload    = 'auto';
+
+            /**
+             * Play an alert sound by type.
+             * @param {'system'|'ids'} type
+             */
+            function playAlertSound(type) {
+                if (muted) return;
+                const now = Date.now();
+                if (now - lastPlayed[type] < COOLDOWN_MS) return;  // still in cooldown
+                const audio = sounds[type];
+                if (!audio) return;
+                audio.currentTime = 0;
+                audio.play().catch(() => {});   // swallow autoplay-policy errors silently
+                lastPlayed[type] = now;
+            }
+
+            /** Toggle global mute and update the button label. */
+            function toggleMute() {
+                muted = !muted;
+                const btn = document.getElementById('mute-sound-btn');
+                if (btn) {
+                    btn.innerText = muted ? '🔇 Sounds: OFF' : '🔔 Sounds: ON';
+                    btn.classList.toggle('paused', muted);
+                }
+            }
+
+            return { playAlertSound, toggleMute };
+        })();
+
+        // Convenience global so callers can use playAlertSound('system') directly
+        function playAlertSound(type) { AlertSoundSystem.playAlertSound(type); }
+
+        // ── New-alert detection state ──────────────────────────────
+        // System alerts: track previous string set so we only fire on genuinely new ones
+        let _prevSysAlertSet = new Set();
+        // IDS alerts: track composite keys (timestamp+type+src) seen so far
+        let _seenIdsKeys = new Set();
+        // ============================================================
+
+        let autoRefresh = true;
+        let refreshButton = document.getElementById("toggle-refresh");
+
+        // Network Baselines
+        let netBaseSent = 0;
+        let netBaseRecv = 0;
+        let netBasePktsSent = 0;
+        let netBasePktsRecv = 0;
+        let currentNetRaw = { sent: 0, recv: 0, pktsSent: 0, pktsRecv: 0 };
+        
+        function resetNetworkTotals() {
+            netBaseSent = currentNetRaw.sent;
+            netBaseRecv = currentNetRaw.recv;
+            netBasePktsSent = currentNetRaw.pktsSent;
+            netBasePktsRecv = currentNetRaw.pktsRecv;
+        }
+
+        // Mobile Sidebar Toggle
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('open');
+        }
+
+        // UI Tabs Logic
+        const systemChildTabs = ['tab-cpu', 'tab-temp', 'tab-memory', 'tab-disk', 'tab-network'];
+
+        function openTab(evt, tabId) {
+            let i, tabcontent, tablinks;
+            // Hide all tab content
+            tabcontent = document.getElementsByClassName("tab-content");
+            for (i = 0; i < tabcontent.length; i++) {
+                tabcontent[i].classList.remove("active");
+            }
+            // Deactivate all sidebar links (includes nav-security, nav-child, and nav-group-main)
+            tablinks = document.getElementsByClassName("sidebar-link");
+            for (i = 0; i < tablinks.length; i++) {
+                tablinks[i].classList.remove("active");
+            }
+            // Show selected tab
+            document.getElementById(tabId).classList.add("active");
+            evt.currentTarget.classList.add("active");
+
+            // Handle System group parent highlight
+            const systemGroupHeader = document.getElementById('system-group-toggle');
+            const systemNavBtn = document.getElementById('system-nav-btn');
+            if (systemChildTabs.includes(tabId)) {
+                // A child tab is selected — highlight parent header, auto-expand
+                systemGroupHeader.classList.add('group-active');
+                systemNavBtn.classList.remove('active');
+                const children = document.getElementById('system-children');
+                const arrow = document.getElementById('system-arrow');
+                if (!children.classList.contains('expanded')) {
+                    children.classList.add('expanded');
+                    arrow.classList.add('rotated');
+                }
+            } else if (tabId === 'tab-system') {
+                // System Overview itself is selected
+                systemGroupHeader.classList.add('group-active');
+            } else {
+                // Something else (Security) — remove system highlight
+                systemGroupHeader.classList.remove('group-active');
+            }
+            
+            // Close sidebar on mobile after clicking
+            if (window.innerWidth <= 768) {
+                document.getElementById('sidebar').classList.remove('open');
+            }
+        }
+
+        // System group expand/collapse toggle (arrow only)
+        function toggleSystemGroup(evt) {
+            if (evt) evt.stopPropagation();
+            const children = document.getElementById('system-children');
+            const arrow = document.getElementById('system-arrow');
+            children.classList.toggle('expanded');
+            arrow.classList.toggle('rotated');
+        }
+
+        function toggleAutoRefresh() {
+            autoRefresh = !autoRefresh;
+            refreshButton.innerText = autoRefresh ? "▶️ Auto Refresh: OFF" : "⏸️ Auto Refresh: ON";
+            if(autoRefresh) {
+                refreshButton.classList.remove('paused');
+            } else {
+                refreshButton.classList.add('paused');
+            }
+        }
+
+        function downloadCSV() {
+            window.location.href = '/api/export'; 
+        }
+
+        function updateMetric(id, value, unit = '') {
+            const element = document.getElementById(id);
+            if (element) {
+                element.innerText = value + unit;
+                if ((id.includes('usage') || id.includes('percent')) && value > 80) {
+                    element.classList.add('text-danger');
+                } else if (id === 'temperature' && value > 70) {
+                    element.classList.add('text-danger');
+                } else {
+                    element.classList.remove('text-danger');
+                }
+            }
+        }
+
+        // Charts Initialization & Colors
+        const primaryColor = 'rgba(59, 130, 246, 1)'; // Blue
+        const successColor = 'rgba(16, 185, 129, 1)'; // Green
+        const warningColor = 'rgba(245, 158, 11, 1)'; // Yellow
+        const dangerColor = 'rgba(239, 68, 68, 1)';   // Red
+        const darkGridColor = 'rgba(255, 255, 255, 0.05)';
+        const darkTextColor = '#94a3b8';
+
+        const chartOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 400, easing: 'linear' },
+            scales: {
+                x: { display: false },
+                y: { beginAtZero: true, grid: { color: darkGridColor }, ticks: { color: darkTextColor } }
+            },
+            plugins: { legend: { labels: { color: darkTextColor, font: { family: 'Inter' } } } }
+        };
+
+        function createChart(ctxId, label, color) {
+            const ctx = document.getElementById(ctxId).getContext('2d');
+            return new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: label,
+                        data: [],
+                        borderColor: color,
+                        backgroundColor: color.replace('1)', '0.1)'),
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 0
+                    }]
+                },
+                options: chartOptions
+            });
+        }
+
+        const cpuChart = createChart('cpuChart', 'CPU Usage (%)', primaryColor);
+        const memChart = createChart('memChart', 'Memory Usage (%)', 'rgba(139, 92, 246, 1)'); // Purple
+        const diskChart = createChart('diskChart', 'Disk Usage (%)', successColor);
+        
+        // Network has two datasets (Sent/Recv)
+        const netCtx = document.getElementById('netChart').getContext('2d');
+        const netChart = new Chart(netCtx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    { label: 'Sent (MB)', data: [], borderColor: '#3b82f6', backgroundColor: '#3b82f633', borderWidth: 2, fill: true, tension: 0.4, pointRadius: 0 },
+                    { label: 'Recv (MB)', data: [], borderColor: '#06b6d4', backgroundColor: '#06b6d433', borderWidth: 2, fill: true, tension: 0.4, pointRadius: 0 }
+                ]
+            },
+            options: chartOptions
+        });
+
+        const tempChart = createChart('tempChart', 'Temperature (°C)', dangerColor);
+        
+        // Packet Chart
+        const packetCtx = document.getElementById('packetChart').getContext('2d');
+        const packetChart = new Chart(packetCtx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    { label: 'Sent (Packets)', data: [], borderColor: '#3b82f6', backgroundColor: '#3b82f633', borderWidth: 2, fill: true, tension: 0.4, pointRadius: 0 },
+                    { label: 'Recv (Packets)', data: [], borderColor: '#06b6d4', backgroundColor: '#06b6d433', borderWidth: 2, fill: true, tension: 0.4, pointRadius: 0 }
+                ]
+            },
+            options: chartOptions
+        });
+
+        // Threat Trend Chart
+        const threatCtx = document.getElementById('threatTrendChart').getContext('2d');
+        const threatTrendChart = new Chart(threatCtx, {
+            type: 'bar',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Threat Severity',
+                    data: [],
+                    backgroundColor: [],
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { display: false },
+                    y: { 
+                        beginAtZero: true, 
+                        max: 3, 
+                        ticks: { 
+                            stepSize: 1,
+                            callback: function(value) {
+                                if (value === 0) return 'LOW';
+                                if (value === 1) return 'MED';
+                                if (value === 2) return 'HIGH';
+                                if (value === 3) return 'CRIT';
+                                return '';
+                            },
+                            color: darkTextColor
+                        },
+                        grid: { color: darkGridColor }
+                    }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        const MAX_POINTS = 50;
+
+        function updateChartData(chart, value, isWarning = false) {
+            const timestamp = new Date().toLocaleTimeString();
+            chart.data.labels.push(timestamp);
+            if (chart.data.labels.length > MAX_POINTS) {
+                chart.data.labels.shift();
+            }
+
+            if (Array.isArray(value)) {
+                // Network specific logic with independent thresholds
+                const sentVal = value[0];
+                const recvVal = value[1];
+                
+                // Define thresholds dynamically based on which chart is updating
+                const sent_threshold = chart.canvas.id === 'packetChart' ? 1000 : 10;
+                const recv_threshold = chart.canvas.id === 'packetChart' ? 1000 : 10;
+                
+                // Define colors
+                const BLUE = '#3b82f6';
+                const CYAN = '#06b6d4';
+                const RED = '#ef4444';
+                const ORANGE = '#f97316';
+                
+                let sent_color = BLUE;
+                if (sentVal > sent_threshold) {
+                    sent_color = RED;
+                }
+                
+                let received_color = CYAN;
+                if (recvVal > recv_threshold) {
+                    if (sentVal > sent_threshold) {
+                        received_color = ORANGE; // Both spiked, differentiate
+                    } else {
+                        received_color = RED; // Only received spiked
+                    }
+                }
+                
+                // Debugging
+                console.log({
+                    sentValue: sentVal,
+                    recvValue: recvVal,
+                    sentColor: sent_color,
+                    recvColor: received_color
+                });
+                
+                // Update datasets individually (no loops for color assignment)
+                chart.data.datasets[0].borderColor = sent_color;
+                chart.data.datasets[0].backgroundColor = sent_color + '33';
+                
+                chart.data.datasets[1].borderColor = received_color;
+                chart.data.datasets[1].backgroundColor = received_color + '33';
+
+                // Update data points
+                for (let i = 0; i < value.length; i++) {
+                    chart.data.datasets[i].data.push(value[i]);
+                    if (chart.data.datasets[i].data.length > MAX_POINTS) {
+                        chart.data.datasets[i].data.shift();
+                    }
+                }
+            } else {
+                chart.data.datasets[0].data.push(value);
+                if (chart.data.datasets[0].data.length > MAX_POINTS) {
+                    chart.data.datasets[0].data.shift();
+                }
+                
+                // Alert visualization color change
+                const normalColor = chart.data.datasets[0].label.includes('CPU') ? primaryColor :
+                                   chart.data.datasets[0].label.includes('Memory') ? 'rgba(139, 92, 246, 1)' :
+                                   chart.data.datasets[0].label.includes('Disk') ? successColor :
+                                   dangerColor;
+                
+                if (isWarning) {
+                    chart.data.datasets[0].borderColor = dangerColor; 
+                    chart.data.datasets[0].backgroundColor = dangerColor.replace('1)', '0.2)');
+                } else {
+                    chart.data.datasets[0].borderColor = normalColor;
+                    chart.data.datasets[0].backgroundColor = normalColor.replace('1)', '0.1)');
+                }
+            }
+            chart.update();
+        }
+
+        // Network Spike Detection logic
+        let netHistory = [];
+        function detectNetworkSpike(sent, recv) {
+            const total = sent + recv;
+            netHistory.push(total);
+            if (netHistory.length > 10) netHistory.shift();
+            
+            if (netHistory.length >= 5) {
+                const avg = netHistory.slice(0, -1).reduce((a,b)=>a+b, 0) / (netHistory.length - 1);
+                if (total > avg * 3 && total > 5) { 
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function fetchData() {
+            if (!autoRefresh) return;
+
+            // Fetch Layer 1: System Data
+            fetch('/api/data')
+                .then(response => response.json())
+                .then(data => {
+                    // System Info
+                    if (data.system_info) {
+                        updateMetric('os', data.system_info.os);
+                        updateMetric('hostname', data.system_info.hostname);
+                        updateMetric('processor', data.system_info.processor);
+                    }
+
+                    // CPU
+                    updateMetric('cpu-usage', data.cpu.usage, '%');
+                    updateMetric('cpu-freq', data.cpu.frequency, ' MHz');
+                    updateMetric('cpu-cores', data.cpu.cores);
+                    updateChartData(cpuChart, data.cpu.usage, data.cpu.usage > 80);
+
+                    // Memory
+                    updateMetric('mem-total', data.memory.total, ' GB');
+                    updateMetric('mem-used', data.memory.used, ' GB');
+                    updateMetric('mem-usage', data.memory.percent, '%');
+                    updateChartData(memChart, data.memory.percent, data.memory.percent > 80);
+
+                    // Disk
+                    updateMetric('disk-total', data.disk.total, ' GB');
+                    updateMetric('disk-used', data.disk.used, ' GB');
+                    updateMetric('disk-free', data.disk.free, ' GB');
+                    updateMetric('disk-usage', data.disk.percent, '%');
+                    updateChartData(diskChart, data.disk.percent, data.disk.percent > 80);
+
+                    // Network
+                    currentNetRaw.sent = data.network.bytes_sent;
+                    currentNetRaw.recv = data.network.bytes_recv;
+                    currentNetRaw.pktsSent = data.network.packets_sent;
+                    currentNetRaw.pktsRecv = data.network.packets_recv;
+
+                    const displaySent = Math.max(0, currentNetRaw.sent - netBaseSent);
+                    const displayRecv = Math.max(0, currentNetRaw.recv - netBaseRecv);
+                    const displayPktsSent = Math.max(0, currentNetRaw.pktsSent - netBasePktsSent);
+                    const displayPktsRecv = Math.max(0, currentNetRaw.pktsRecv - netBasePktsRecv);
+
+                    updateMetric('net-sent', displaySent, ' MB');
+                    updateMetric('net-recv', displayRecv, ' MB');
+                    updateMetric('net-packets-sent', displayPktsSent);
+                    updateMetric('net-packets-recv', displayPktsRecv);
+                    
+                    // Network Spike Detection (Visual only)
+                    const hasSpike = detectNetworkSpike(data.network.bytes_sent, data.network.bytes_recv);
+                    const netStatusElem = document.getElementById('net-status');
+                    const netStatusCard = document.getElementById('net-status-card');
+                    if(hasSpike) {
+                        netStatusElem.innerText = '⚠️ Suspicious Activity';
+                        netStatusElem.classList.add('text-warning');
+                        netStatusCard.classList.add('border-warning');
+                    } else {
+                        netStatusElem.innerText = 'Normal';
+                        netStatusElem.classList.remove('text-warning');
+                        netStatusCard.classList.remove('border-warning');
+                    }
+                    
+                    // Network speed calculation for the chart
+                    let sentRate = 0;
+                    let recvRate = 0;
+                    if (window.lastNetSent !== undefined && window.lastNetRecv !== undefined) {
+                        sentRate = Math.max(0, data.network.bytes_sent - window.lastNetSent);
+                        recvRate = Math.max(0, data.network.bytes_recv - window.lastNetRecv);
+                    }
+                    window.lastNetSent = data.network.bytes_sent;
+                    window.lastNetRecv = data.network.bytes_recv;
+
+                    // Highlight network chart if spike detected, plot the RATE (speed), not the absolute total
+                    updateChartData(netChart, [sentRate, recvRate], hasSpike);
+                    
+                    // Packets calculation for security chart
+                    let sentPktsRate = 0;
+                    let recvPktsRate = 0;
+                    if (window.lastPktsSent !== undefined && window.lastPktsRecv !== undefined) {
+                        sentPktsRate = Math.max(0, data.network.packets_sent - window.lastPktsSent);
+                        recvPktsRate = Math.max(0, data.network.packets_recv - window.lastPktsRecv);
+                    }
+                    window.lastPktsSent = data.network.packets_sent;
+                    window.lastPktsRecv = data.network.packets_recv;
+                    
+                    // Update the security tab packet metric cards
+                    updateMetric('sec-packets-sent', data.network.packets_sent);
+                    updateMetric('sec-packets-recv', data.network.packets_recv);
+
+                    // Plot packets chart
+                    updateChartData(packetChart, [sentPktsRate, recvPktsRate], hasSpike);
+                    // Temperature
+                    updateMetric('temperature', data.temperature, '°C');
+                    updateChartData(tempChart, data.temperature, data.temperature > 70);
+
+                    // Status and Summaries
+                    updateMetric('time', data.timestamp);
+                    updateMetric('status', data.status || "connected");
+                    document.getElementById("status").className =
+                        (data.status || "connected") === "connected" ? "info-value text-success" : "info-value text-danger";
+                    
+                    document.getElementById("sum-cpu").innerText = data.cpu.usage + "%";
+                    document.getElementById("sum-mem").innerText = data.memory.percent + "%";
+                    document.getElementById("sum-net").innerText = (displaySent + displayRecv).toFixed(1) + " MB";
+
+                    // Render system health alerts from /api/data
+                    const alertBox = document.getElementById('alert');
+                    if (alertBox) {
+                        if (data.alerts && data.alerts.length > 0) {
+                            alertBox.innerHTML = data.alerts.map(a =>
+                                `<div style="padding:8px 12px;margin-bottom:6px;background:rgba(239,68,68,0.15);border-left:3px solid #ef4444;border-radius:4px;color:#fca5a5;">⚠️ ${a}</div>`
+                            ).join('');
+                            alertBox.className = 'alert alert-danger';
+                        } else {
+                            alertBox.innerHTML = '✅ All systems operating within normal parameters.';
+                            alertBox.className = 'alert alert-success';
+                        }
+                    }
+
+                    // ── Sound: system alert ────────────────────────
+                    // Fire only when at least one alert string is genuinely new
+                    if (data.alerts && data.alerts.length > 0) {
+                        const hasNew = data.alerts.some(a => !_prevSysAlertSet.has(a));
+                        if (hasNew) playAlertSound('system');
+                    }
+                    _prevSysAlertSet = new Set(data.alerts || []);
+                })
+                .catch(err => console.error("Error fetching data:", err));
+
+            // Fetch Global Threat Status
+            fetch('/api/threat')
+                .then(response => response.json())
+                .then(data => {
+                    const threatLevel = document.getElementById('threat-status');
+                    const sumStatusElem = document.getElementById('sum-status');
+                    const secAlertElement = document.getElementById('security-alert');
+                    
+                    let level = data.threat_level;
+                    let type = data.attack_type;
+                    
+                    if (level === "CRITICAL") {
+                        if (threatLevel) {
+                            threatLevel.innerText = '🟣 Critical Threat';
+                            threatLevel.className = 'threat-status text-danger';
+                            threatLevel.style.color = '#c026d3';
+                        }
+                        if (sumStatusElem) {
+                            sumStatusElem.innerText = '🟣 Critical (' + type + ')';
+                            sumStatusElem.className = 'value text-danger';
+                            sumStatusElem.style.color = '#c026d3';
+                        }
+                        if (secAlertElement) {
+                            secAlertElement.innerHTML = `<strong>CRITICAL THREAT: ${type}</strong><br>Confidence: ${(data.confidence * 100).toFixed(0)}%`;
+                            secAlertElement.className = 'alert alert-danger';
+                            secAlertElement.style.backgroundColor = '#4a044e';
+                            secAlertElement.style.color = '#fdf4ff';
+                            secAlertElement.style.border = '1px solid #c026d3';
+                        }
+                    } else if (level === "HIGH") {
+                        if (threatLevel) {
+                            threatLevel.innerText = '🔴 High Threat';
+                            threatLevel.className = 'threat-status text-danger';
+                            threatLevel.style.color = '';
+                        }
+                        if (sumStatusElem) {
+                            sumStatusElem.innerText = '🔴 Danger (' + type + ')';
+                            sumStatusElem.className = 'value text-danger';
+                            sumStatusElem.style.color = '';
+                        }
+                        if (secAlertElement) {
+                            secAlertElement.innerHTML = `<strong>HIGH THREAT: ${type}</strong><br>Confidence: ${(data.confidence * 100).toFixed(0)}%`;
+                            secAlertElement.className = 'alert alert-danger';
+                            secAlertElement.style.backgroundColor = '';
+                            secAlertElement.style.color = '';
+                            secAlertElement.style.border = '';
+                        }
+                    } else if (level === "MEDIUM") {
+                        if (threatLevel) {
+                            threatLevel.innerText = '🟠 Medium';
+                            threatLevel.className = 'threat-status text-warning';
+                            threatLevel.style.color = '';
+                        }
+                        if (sumStatusElem) {
+                            sumStatusElem.innerText = '🟠 Warning (' + type + ')';
+                            sumStatusElem.className = 'value text-warning';
+                            sumStatusElem.style.color = '';
+                        }
+                        if (secAlertElement) {
+                            secAlertElement.innerHTML = `<strong>WARNING: ${type}</strong><br>Confidence: ${(data.confidence * 100).toFixed(0)}%`;
+                            secAlertElement.className = 'alert alert-warning';
+                            secAlertElement.style.backgroundColor = '';
+                            secAlertElement.style.color = '';
+                            secAlertElement.style.border = '';
+                        }
+                    } else {
+                        if (threatLevel) {
+                            threatLevel.innerText = '🟢 Low';
+                            threatLevel.className = 'threat-status text-success';
+                            threatLevel.style.color = '';
+                        }
+                        if (sumStatusElem) {
+                            sumStatusElem.innerText = '🟢 Normal';
+                            sumStatusElem.className = 'value text-success';
+                            sumStatusElem.style.color = '';
+                        }
+                        if (secAlertElement) {
+                            secAlertElement.innerText = 'No threats detected yet. System is currently operating normally.';
+                            secAlertElement.className = 'alert alert-success';
+                            secAlertElement.style.backgroundColor = '';
+                            secAlertElement.style.color = '';
+                            secAlertElement.style.border = '';
+                        }
+                    }
+                    
+                    // Update Security Summary Bar
+                    const secThreatLevel = document.getElementById('sec-threat-level');
+                    const secLastAttack = document.getElementById('sec-last-attack');
+                    const secSystemStatus = document.getElementById('sec-system-status');
+                    
+                    if (secThreatLevel) {
+                        secThreatLevel.innerText = level;
+                        secThreatLevel.className = 'metric-value ' + (level === 'CRITICAL' || level === 'HIGH' ? 'text-danger' : (level === 'MEDIUM' ? 'text-warning' : 'text-success'));
+                    }
+                    if (secSystemStatus) {
+                        if (level === 'CRITICAL' || level === 'HIGH' || level === 'MEDIUM') {
+                            secSystemStatus.innerText = '🔴 LIVE THREAT';
+                            secSystemStatus.className = 'metric-value text-danger';
+                        } else {
+                            secSystemStatus.innerText = '🟢 SAFE';
+                            secSystemStatus.className = 'metric-value text-success';
+                        }
+                    }
+                })
+                .catch(err => console.error("Error fetching threat:", err));
+
+            // Fetch Layer 4: Alerts Feed
+            fetch('/api/alerts')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.alerts && data.alerts.length > 0) {
+                        const alertContainer = document.getElementById('alert-container');
+                        const recentAlertsList = document.getElementById('recent-alerts');
+                        
+                        if (alertContainer && recentAlertsList) {
+                            alertContainer.classList.remove('d-none');
+                            
+                            data.alerts.forEach(alert => {
+                                const li = document.createElement('li');
+                                li.style.padding = "12px";
+                                li.style.borderBottom = "1px solid rgba(255,255,255,0.05)";
+                                li.innerHTML = `
+                                    <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+                                        <strong style="color: ${alert.severity === 'HIGH' ? '#ef4444' : '#f59e0b'}">[${alert.type}] ${alert.severity}</strong>
+                                        <span style="color: #94a3b8; font-size: 0.85em;">${alert.timestamp}</span>
+                                    </div>
+                                    <div style="font-size: 0.95em; margin-bottom: 5px;">${alert.message}</div>
+                                    <div style="font-size: 0.8em; color: #94a3b8;">
+                                        Src: ${alert.source_ip} &rarr; Dst: ${alert.destination_ip} <br>
+                                        Stats: ${alert.packets} pkts/s | ${(alert.bytes / 1024).toFixed(1)} KB/s | Confidence: ${(alert.confidence * 100).toFixed(0)}%
+                                    </div>
+                                `;
+                                recentAlertsList.prepend(li);
+                                
+                                // Keep only last 15 alerts
+                                if (recentAlertsList.children.length > 15) {
+                                    recentAlertsList.removeChild(recentAlertsList.lastChild);
+                                }
+                            });
+
+                            // ── Sound: IDS alert ──────────────────────────────
+                            // Build composite keys; play only if at least one is genuinely new
+                            let hasNewIds = false;
+                            data.alerts.forEach(alert => {
+                                const key = `${alert.timestamp}|${alert.type}|${alert.source_ip}`;
+                                if (!_seenIdsKeys.has(key)) {
+                                    hasNewIds = true;
+                                    _seenIdsKeys.add(key);
+                                }
+                            });
+                            // Cap the cache size to avoid unbounded growth
+                            if (_seenIdsKeys.size > 500) _seenIdsKeys.clear();
+                            if (hasNewIds) playAlertSound('ids');
+                        }
+                    }
+                })
+                .catch(err => {
+                    console.error("Error fetching alerts feed:", err);
+                });
+                
+            // Fetch History for Trend Chart and Summary
+            fetch('/api/history')
+                .then(response => response.json())
+                .then(data => {
+                    if (data && data.length > 0) {
+                        const secTotalAttacks = document.getElementById('sec-total-attacks');
+                        const secLastAttack = document.getElementById('sec-last-attack');
+                        
+                        if (secTotalAttacks) secTotalAttacks.innerText = data.length;
+                        if (secLastAttack && data.length > 0) secLastAttack.innerText = data[0].type;
+                        
+                        // Update Threat Trend Chart
+                        const recentData = data.slice(0, 20).reverse(); // Get last 20, ordered chronologically
+                        const labels = recentData.map(a => a.timestamp.split(' ')[1]); // Use time portion
+                        const severityValues = recentData.map(a => {
+                            if (a.severity === 'CRITICAL') return 3;
+                            if (a.severity === 'HIGH') return 2;
+                            if (a.severity === 'MEDIUM') return 1;
+                            return 0; // LOW
+                        });
+                        const colors = recentData.map(a => {
+                            if (a.severity === 'CRITICAL') return '#c026d3';
+                            if (a.severity === 'HIGH') return dangerColor;
+                            if (a.severity === 'MEDIUM') return warningColor;
+                            return successColor;
+                        });
+                        
+                        threatTrendChart.data.labels = labels;
+                        threatTrendChart.data.datasets[0].data = severityValues;
+                        threatTrendChart.data.datasets[0].backgroundColor = colors;
+                        threatTrendChart.update();
+                        
+                        // Update Badges
+                        const badgesContainer = document.getElementById('threat-badges');
+                        if (badgesContainer) {
+                            badgesContainer.innerHTML = '';
+                            const lastFew = data.slice(0, 8); // Last 8 for badges
+                            lastFew.forEach(a => {
+                                const badge = document.createElement('span');
+                                badge.innerText = `[${a.severity}]`;
+                                badge.style.fontSize = '0.75rem';
+                                badge.style.padding = '2px 6px';
+                                badge.style.borderRadius = '4px';
+                                badge.style.fontWeight = 'bold';
+                                if (a.severity === 'CRITICAL') { badge.style.backgroundColor = '#4a044e'; badge.style.color = '#fdf4ff'; }
+                                else if (a.severity === 'HIGH') { badge.style.backgroundColor = 'rgba(239, 68, 68, 0.2)'; badge.style.color = dangerColor; }
+                                else if (a.severity === 'MEDIUM') { badge.style.backgroundColor = 'rgba(245, 158, 11, 0.2)'; badge.style.color = warningColor; }
+                                else { badge.style.backgroundColor = 'rgba(16, 185, 129, 0.2)'; badge.style.color = successColor; }
+                                badgesContainer.appendChild(badge);
+                            });
+                        }
+                    }
+                })
+                .catch(err => console.error("Error fetching history:", err));
+        }
+
+        setInterval(fetchData, 2000);
+        fetchData();
+    </script>
+</body>
+</html>
