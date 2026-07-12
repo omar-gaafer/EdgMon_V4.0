@@ -67,10 +67,6 @@ def ml_evaluation_loop():
 
         time.sleep(2)
 
-# Start evaluation thread
-eval_thread = threading.Thread(target=ml_evaluation_loop, daemon=True)
-eval_thread.start()
-
 def get_device_metrics():
     # PSUTIL ONLY (Layer 1)
     net_io = psutil.net_io_counters()
@@ -230,6 +226,10 @@ def api_export():
         )
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
+# Start evaluation thread
+eval_thread = threading.Thread(target=ml_evaluation_loop, daemon=True)
+eval_thread.start()
 
 if __name__ == "__main__":
     import socket
